@@ -1,0 +1,151 @@
+# Hybrid-electric turbojet UAV: power-split optimisation
+
+Mission-level power-split model for a parallel hybrid-electric micro-turbojet
+UAV, extending my B.Sc. thesis (*Analytical Optimization of Power Split in a
+Hybrid-Electric Turbojet UAV*, Warsaw University of Technology, 2026) with the
+one thing that work deliberately scoped out: **the mass of the battery that
+buys the fuel saving.**
+
+The thesis reports a 42.4% reduction in mission fuel. That number is correct
+for its own assumptions, and this repository reproduces it exactly. The
+question it could not answer, by construction, is whether the aircraft got
+lighter.
+
+## Result
+
+**It didn't.** At the thesis operating point, the hybrid saves 4.26 kg of fuel
+and carries 8.04 kg of battery to do it:
+
+| | |
+|---|---|
+| Baseline fuel (pure turbojet) | 10.06 kg |
+| Hybrid fuel | 5.80 kg |
+| Fuel saved | **4.26 kg** (42.4%) |
+| Battery energy drawn | 1609 Wh |
+| Installed pack (incl. 20% reserve, 250 Wh/kg) | **8.04 kg** |
+| **Net change in consumable mass** | **+3.78 kg** |
+
+On a 20–25 kg MTOW platform that is roughly 15–19% of take-off mass, spent to
+save 4.26 kg of fuel. The fuel saving is real; the aircraft is heavier.
+
+This is not a refutation of the thesis. The thesis states the exclusion
+explicitly in its model scope ("Propulsion Mass Isolation") and lists the
+weight closure first among its own limitations. This repository is that
+limitation, closed.
+
+![Mass closure](results/mass_closure.svg)
+
+## Break-even
+
+Setting the derivative of (fuel + battery) mass with respect to electric share
+to zero gives a closed-form condition:
+
+```
+rho_min,i = V / (eta_motor * usable_fraction * TSFC_i)
+```
+
+Below that cell specific energy, every gram of battery saves less than a gram
+of fuel, and the optimiser correctly drives the electric share to zero:
+
+| phase | TSFC [kg/(N·h)] | break-even cell energy |
+|---|---|---|
+| Loiter | 0.18 | **424 Wh/kg** |
+| Cruise | 0.14 | 546 Wh/kg |
+| Takeoff | 0.13 | 588 Wh/kg |
+| Climb | 0.12 | 637 Wh/kg |
+
+At 250 Wh/kg — current high-discharge Li-Po — no phase is worth electrifying
+on a mass basis, and minimising total mass returns α = 0 everywhere. Loiter
+crosses over near 424 Wh/kg, which is roughly where solid-state chemistries are
+projected to land. The thesis conclusion therefore holds, but as a statement
+about a *future* battery rather than a present one.
+
+## A second finding: the optimiser was returning its own bounds
+
+The thesis objective is
+
+```
+J(α) = Σ TSFC_i · (1 − α_i) · T_i · Δt_i / 3600
+```
+
+which is linear in α with `∂J/∂α_i = −TSFC_i·T_i·Δt_i/3600 < 0` for every
+phase. With the battery constraint slack (1609 Wh used against a 2000 Wh cap),
+the minimum is reached by driving every α to its upper bound — so the reported
+optimum of 10 / 15 / 40 / 50 % is exactly the bound vector that was supplied as
+an input. The SQP solver converges, but it has no interior trade to resolve.
+
+That is a real weakness in the original formulation, and worth stating plainly
+rather than leaving for a reader to find.
+
+**Where the trade actually lives.** The fuel bought per unit of battery energy
+spent in phase *i* is
+
+```
+d(fuel)/d(energy) = TSFC_i · eta_motor / V
+```
+
+Thrust and duration cancel exactly, so the ranking of phases depends on TSFC
+alone — 2.95 g/Wh at loiter, 2.29 at cruise, 2.13 at takeoff, 1.96 at climb.
+Once the battery is genuinely scarce the optimiser has a real allocation
+problem, and it fills phases strictly in that order:
+
+| battery available | Takeoff | Climb | Cruise | Loiter | fuel |
+|---|---|---|---|---|---|
+| 100 Wh | 0.00 | 0.00 | 0.00 | 0.05 | 9.77 kg |
+| 300 Wh | 0.00 | 0.00 | 0.00 | 0.16 | 9.18 kg |
+| 700 Wh | 0.00 | 0.00 | 0.00 | 0.38 | 8.00 kg |
+| 1200 Wh | 0.00 | 0.00 | 0.19 | 0.50 | 6.71 kg |
+| 1609 Wh | 0.10 | 0.15 | 0.40 | 0.50 | 5.80 kg |
+
+![Energy sweep](results/energy_sweep.svg)
+
+This reproduces the thesis's qualitative conclusion — electrify the long,
+low-thrust phases — but for a sharper reason than part-load inefficiency in
+general terms: it is the TSFC ranking, and nothing else, that sets the order.
+
+## Model
+
+Four quasi-steady phases: takeoff (120 N, 60 s), climb (90 N, 300 s), cruise
+(50 N, 1800 s), loiter (30 N, 3600 s), all at 55 m/s. Phase TSFC values
+encode the micro-turbojet part-load penalty, rising from 0.12 kg/(N·h) at climb
+to 0.18 at loiter. Motor and ESC are lumped at 90%. Pack is 250 Wh/kg at cell
+level with 20% held in reserve.
+
+Optimisation is SLSQP in `power_split.py` (scipy) and `fmincon`/SQP in
+`power_split.m`, matching the thesis.
+
+## Limitations
+
+1. **Phase-averaged TSFC, not an engine map.** The part-load behaviour that
+   drives the entire result is four numbers. A compressor/turbine map would
+   move the break-even point, and it is the first thing worth replacing.
+2. **No airframe snowball.** Carrying 8 kg of battery needs structure to
+   carry it, which needs more lift, which needs more thrust. Closing that loop
+   would make the mass penalty worse, not better, so the conclusion is
+   conservative in direction.
+3. **Propulsive efficiency is taken as unity** — shaft power is equated to
+   thrust × velocity. Real shaft demand is higher, which scales battery energy
+   up proportionally and again hurts the hybrid.
+4. **No thermal model.** Sustaining 50% electric share through an hour of
+   loiter needs cooling for the motor and pack; that mass is not counted.
+5. **Quasi-steady phases.** Spool-up energy at transitions is ignored.
+6. Single mission. The break-even shifts with loiter duration and flight speed,
+   and a proper study would map it over both.
+
+## Running it
+
+```bash
+pip install -r requirements.txt
+python power_split.py
+```
+
+Prints every table above and writes the two figures into `results/`.
+The MATLAB version is run directly in MATLAB and needs the Optimization Toolbox.
+
+## Files
+
+| file | what it is |
+|---|---|
+| `power_split.py` | reference implementation — model, optimiser, sweeps, figures |
+| `power_split.m` | MATLAB version, structured to match the thesis appendix |
+| `results/` | figures, written when you run the script |
