@@ -33,8 +33,6 @@ explicitly in its model scope ("Propulsion Mass Isolation") and lists the
 weight closure first among its own limitations. This repository is that
 limitation, closed.
 
-![Mass closure](results/mass_closure.svg)
-
 ## Break-even
 
 Setting the derivative of (fuel + battery) mass with respect to electric share
@@ -97,8 +95,6 @@ problem, and it fills phases strictly in that order:
 | 1200 Wh | 0.00 | 0.00 | 0.19 | 0.50 | 6.71 kg |
 | 1609 Wh | 0.10 | 0.15 | 0.40 | 0.50 | 5.80 kg |
 
-![Energy sweep](results/energy_sweep.svg)
-
 This reproduces the thesis's qualitative conclusion — electrify the long,
 low-thrust phases — but for a sharper reason than part-load inefficiency in
 general terms: it is the TSFC ranking, and nothing else, that sets the order.
@@ -113,6 +109,71 @@ level with 20% held in reserve.
 
 Optimisation is SLSQP in `power_split.py` (scipy) and `fmincon`/SQP in
 `power_split.m`, matching the thesis.
+
+## Reproducing this
+
+Verified on a clean clone, 14 Dec 2026, with a fresh virtualenv and nothing
+installed beyond `requirements.txt`:
+
+```bash
+git clone https://github.com/sallyrabbara/hybrid-uav-power-split
+cd hybrid-uav-power-split
+python3 -m venv venv && ./venv/bin/pip install -r requirements.txt
+./venv/bin/python power_split.py   # prints the tables, writes results/*.svg
+./venv/bin/python verify.py        # checks every number above, exit 0 on pass
+```
+
+Resolved environment for the run below: Python 3.13.18, numpy 2.5.5,
+scipy 1.18.1, matplotlib 3.11.2. Runtime about 3 s.
+
+`verify.py` is a gate, not a demo. It reproduces every figure quoted here,
+checks dimensional consistency by scaling inputs (double the thrust, the fuel
+must double; double the speed, battery energy must double and not quadruple —
+a Wh/kWh slip anywhere shows up as a factor of 1000), closes the energy
+balance below, and re-derives the break-even a second way. It exits non-zero
+if any of that stops being true.
+
+### Energy balance
+
+The model never states what the fuel saving is worth in energy terms, so this
+closes it. Units are marked because the whole check turns on them.
+
+| phase | battery work [MJ] | fuel chemical energy displaced [MJ] | implied overall efficiency |
+|---|---|---|---|
+| Takeoff | 0.040 | 1.113 | 3.56% |
+| Climb | 0.223 | 5.778 | 3.86% |
+| Cruise | 1.980 | 59.920 | 3.30% |
+| Loiter | 2.970 | 115.560 | 2.57% |
+| **Total** | **5.212** | **182.371** | **2.86%** |
+
+5.2 MJ of propulsive work displaces 182 MJ of fuel. That is not a mistake:
+the implied overall efficiency is `V · 3600 / (TSFC · LHV)`, which lands at
+2.6–3.9%. For a micro-turbojet that is the expected band — roughly 8–16%
+thermal efficiency multiplied by a poor propulsive efficiency at 55 m/s
+against a jet velocity of several hundred m/s. If the assumed TSFC table and
+the flight speed disagreed with each other, this is where it would show.
+
+### The break-even, derived twice
+
+The closed form in the previous section comes from differentiating total mass.
+The same number falls out of pure energy accounting, which is the more
+intuitive route:
+
+| | |
+|---|---|
+| Jet-A1 raw heating value | 11 889 Wh/kg |
+| actually delivered as thrust work at loiter (× 2.57%) | 305.6 Wh/kg |
+| required of the pack, after motor η and 20% reserve | **424.4 Wh/kg** |
+
+So the battery does not have to compete with jet fuel's heating value. It has
+to compete with the fraction of that heating value this engine actually turns
+into thrust, which at loiter is about one fortieth of it. That is why the
+break-even sits at a few hundred Wh/kg rather than somewhere unreachable.
+Both derivations agree to 1e-6 Wh/kg, and `verify.py` also confirms the
+optimiser flips the loiter share from 0 to its bound across that point.
+
+Figures are generated rather than committed, so they cannot drift from the
+code that produced them. Run `power_split.py` to write them into `results/`.
 
 ## Limitations
 
@@ -141,11 +202,13 @@ python power_split.py
 
 Prints every table above and writes the two figures into `results/`.
 The MATLAB version is run directly in MATLAB and needs the Optimization Toolbox.
+See **Reproducing this** above for the verified clean-environment recipe.
 
 ## Files
 
 | file | what it is |
 |---|---|
 | `power_split.py` | reference implementation — model, optimiser, sweeps, figures |
+| `verify.py` | reproducibility and physical-consistency gate; exits non-zero on failure |
 | `power_split.m` | MATLAB version, structured to match the thesis appendix |
 | `results/` | figures, written when you run the script |
