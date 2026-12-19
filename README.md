@@ -33,7 +33,22 @@ explicitly in its model scope ("Propulsion Mass Isolation") and lists the
 weight closure first among its own limitations. This repository is that
 limitation, closed.
 
-## Break-even
+## Break-even: how good does the battery have to be?
+
+**It depends on what the motor drives, not on the cell.** That is the answer,
+and the rest of this section earns it:
+
+| layout | break-even at loiter |
+|---|---|
+| **A — motor on the turbojet spool** | **1650–2970 Wh/kg**, beyond any foreseeable cell |
+| **B — motor drives its own propeller**, η≈75% | **566 Wh/kg**, within reach of projected solid-state |
+| Idealised limiting case, no propulsive loss | 424 Wh/kg |
+
+The idealised figure is derived first below because it is the simplest and
+because the other two are corrections to it. It is **not** the result: treat
+it as the best case the physics permits, not the expected one.
+
+### The idealised case: no propulsive loss
 
 Setting the derivative of (fuel + battery) mass with respect to electric share
 to zero gives a closed-form condition:
@@ -58,7 +73,7 @@ crosses over near 424 Wh/kg, which is roughly where solid-state chemistries are
 projected to land. The thesis conclusion therefore holds, but as a statement
 about a *future* battery rather than a present one.
 
-### That 424 Wh/kg is optimistic, and by a factor that depends on the layout
+### The correction: what the motor actually turns
 
 The formula above charges the battery only for the **thrust work** it
 delivers. That silently assumes electrical energy becomes thrust with no
@@ -204,11 +219,10 @@ thermal efficiency multiplied by a poor propulsive efficiency at 55 m/s
 against a jet velocity of several hundred m/s. If the assumed TSFC table and
 the flight speed disagreed with each other, this is where it would show.
 
-### The break-even, derived twice
+### The idealised break-even, derived twice
 
-The closed form in the previous section comes from differentiating total mass.
-The same number falls out of pure energy accounting, which is the more
-intuitive route:
+The 424 Wh/kg figure comes from differentiating total mass. The same number
+falls out of pure energy accounting, which is the more intuitive route:
 
 | | |
 |---|---|
@@ -218,10 +232,16 @@ intuitive route:
 
 So the battery does not have to compete with jet fuel's heating value. It has
 to compete with the fraction of that heating value this engine actually turns
-into thrust, which at loiter is about one fortieth of it. That is why the
-break-even sits at a few hundred Wh/kg rather than somewhere unreachable.
+into thrust, which at loiter is about one fortieth of it.
+
 Both derivations agree to 1e-6 Wh/kg, and `verify.py` also confirms the
-optimiser flips the loiter share from 0 to its bound across that point.
+optimiser flips the loiter share from 0 to its bound across that point. It is
+worth being precise about what that does and does not establish. The
+arithmetic is right. The reason 424 Wh/kg is still the wrong number to quote
+is not a slip but a modelling choice — crediting the battery with thrust work
+it never had to produce. Two correct derivations of the same mis-specified
+quantity agree exactly, which is why the architecture question above decides
+the result and neither of these derivations does.
 
 Figures are generated rather than committed, so they cannot drift from the
 code that produced them. Run `power_split.py` to write them into `results/`.
