@@ -1,6 +1,10 @@
 """
 Which propulsor the electricity drives, and why it decides everything.
 
+Companion to `power_split.py`, for the same aircraft: a parallel
+hybrid-electric micro-turbojet UAV of roughly 20-25 kg MTOW (thesis S4.8.3),
+flying a four-phase ISR mission of 96 min at 55 m/s with 120 N peak thrust.
+
 `power_split.py` computes a break-even battery specific energy of 424 Wh/kg
 at loiter. That number carries a hidden assumption: it charges the battery
 only for the *thrust work* it delivers, as if electrical energy became thrust
