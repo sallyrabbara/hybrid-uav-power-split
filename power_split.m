@@ -1,6 +1,20 @@
 % ========================================================================
 % Power-split optimisation for a parallel hybrid-electric turbojet UAV
 %
+% READ THIS FIRST. The break-even specific energy computed at the end of
+% this file (rho_be, about 424 Wh/kg at loiter) is an IDEALISED limiting
+% case. It charges the battery only for the thrust work it delivers, as if
+% electrical energy became thrust with no propulsive loss. Real layouts do
+% not do that:
+%
+%   motor on the turbojet spool      ->  1650-2970 Wh/kg
+%   motor on its own propeller       ->  about 566 Wh/kg
+%   idealised, no propulsive loss    ->  424 Wh/kg   (what this file prints)
+%
+% The correction and its derivation are in architecture.py and in the
+% README. This file is kept as the mirror of the thesis formulation, so it
+% is deliberately NOT corrected -- it reproduces what the thesis did.
+%
 % MATLAB implementation matching the thesis model, extended with the mass
 % closure. power_split.py is the reference implementation and is the one
 % whose numbers appear in the README; this file is here because the
