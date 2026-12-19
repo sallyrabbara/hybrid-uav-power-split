@@ -25,7 +25,8 @@ and carries 8.04 kg of battery to do it:
 | Installed pack (incl. 20% reserve, 250 Wh/kg) | **8.04 kg** |
 | **Net change in consumable mass** | **+3.78 kg** |
 
-On a 20–25 kg MTOW platform that is roughly 15–19% of take-off mass, spent to
+On the 20–25 kg MTOW platform the thesis assumes (§4.8.3) that is roughly
+15–19% of take-off mass, spent to
 save 4.26 kg of fuel. The fuel saving is real; the aircraft is heavier.
 
 This is not a refutation of the thesis. The thesis states the exclusion
@@ -166,8 +167,15 @@ general terms: it is the TSFC ranking, and nothing else, that sets the order.
 
 ## Model
 
+The aircraft is a parallel hybrid-electric micro-turbojet UAV of roughly
+20–25 kg MTOW, flying the four-phase ISR profile of the thesis. That MTOW is
+the thesis's own stated figure (§4.8.3) for the platform class; no weight
+build-up is performed anywhere in the thesis or here, so treat it as the
+assumed scale rather than a sized airframe. Every mass in this repository is
+a propulsion consumable, not an aircraft weight.
+
 Four quasi-steady phases: takeoff (120 N, 60 s), climb (90 N, 300 s), cruise
-(50 N, 1800 s), loiter (30 N, 3600 s), all at 55 m/s. Phase TSFC values
+(50 N, 1800 s), loiter (30 N, 3600 s), all at 55 m/s — 96 min in total. Phase TSFC values
 encode the micro-turbojet part-load penalty, rising from 0.12 kg/(N·h) at climb
 to 0.18 at loiter. Motor and ESC are lumped at 90%. Pack is 250 Wh/kg at cell
 level with 20% held in reserve.
