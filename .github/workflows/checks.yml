@@ -1,0 +1,52 @@
+name: Checks
+
+on:
+  push:
+    paths:
+      - '*.py'
+      - 'requirements.txt'
+      - '.github/workflows/checks.yml'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reproduce:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Reproduce every number quoted in the README
+        run: python verify.py
+      - name: Check the architecture derivations against each other
+        run: python architecture.py
+      - name: Run the study and write the figures
+        run: python power_split.py
+      - name: Check that each figure is a readable SVG
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from xml.etree import ElementTree
+
+          found = sorted(Path('results').glob('*.svg'))
+          if not found:
+              raise SystemExit('no figures were written into results/')
+          for path in found:
+              root = ElementTree.parse(path).getroot()
+              if root.tag != '{http://www.w3.org/2000/svg}svg':
+                  raise ValueError(f'Expected an SVG document at {path}')
+              print(f'Checked {path}')
+          PY
+      - name: Upload figures
+        uses: actions/upload-artifact@v4
+        with:
+          name: power-split-figures
+          path: results/*.svg
+          if-no-files-found: error
