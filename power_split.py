@@ -204,9 +204,13 @@ def figure_mass_closure(m: Mission, p: Powertrain):
 
     be = breakeven_specific_energy(m, p)
     ax.axvline(be.min(), color="#555", lw=1.0)
-    ax.text(be.min() + 8, 2.0,
+    # Placed to the left of the line, at mid-height: below the baseline and
+    # above the battery curve, which is flat at zero until the break-even.
+    # Keep it data-driven so it stays clear if the numbers move.
+    ax.text(be.min() - 10.0, baseline * 0.5,
             f"loiter breaks even\nat {be.min():.0f} Wh/kg",
-            fontsize=9, color="#333")
+            fontsize=9, color="#333", ha="right", va="center",
+            bbox=dict(facecolor="white", edgecolor="none", alpha=0.85, pad=2.0))
 
     ax.set_xlabel("cell specific energy [Wh/kg]")
     ax.set_ylabel("propulsion consumable mass [kg]")
