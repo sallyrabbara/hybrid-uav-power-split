@@ -165,6 +165,50 @@ This reproduces the thesis's qualitative conclusion — electrify the long,
 low-thrust phases — but for a sharper reason than part-load inefficiency in
 general terms: it is the TSFC ranking, and nothing else, that sets the order.
 
+### Which bounds, though? They are a motor, not a constraint
+
+The bounds matter more than the optimiser, because the solution sits on them.
+And the thesis gives two different sets. §3.7 states
+`α_takeoff ≤ 0.30` and `α_cruise, α_loiter ≤ 0.80`; the Appendix A script runs
+`alpha_ub = [0.10; 0.15; 0.40; 0.50]`. Those are not the same problem:
+
+| bounds | α at optimum | fuel saving | battery |
+|---|---|---|---|
+| Appendix A (published) | 0.10 / 0.15 / 0.40 / 0.50 | 42.4% | 1609 Wh, cap slack |
+| §3.7 as written | 0 / 0 / 0.35 / 0.80 | **55.1%** | **2000 Wh, cap binds** |
+
+Under the §3.7 bounds the headline number changes by 13 points, the energy cap
+becomes active, and cruise lands at an interior 0.349 — so the solver does have
+a real trade to resolve there. The bounds, not the method, are what made the
+optimum degenerate.
+
+**Neither set is a physical argument.** §3.6.2 defines a motor-power
+constraint, `α_i · P_req,i ≤ P_motor,max`, but never assigns `P_motor,max` a
+value, and Appendix A never passes such a constraint to `fmincon` — only the
+bounds and the battery cap. The bounds are silently doing the motor's job.
+Recovering the rating each one implies (`architecture.py`, section 4):
+
+| bound set | peak electric share | implied motor | shaft power on the spool |
+|---|---|---|---|
+| Appendix A | 1100 W at cruise | **~1.1 kW** | 4.7 kW |
+| §3.7 | 2200 W at cruise | **~2.2 kW** | 9.3 kW |
+
+Both sets vary across phases by the same ratio, 1.67. Each is therefore one
+fixed motor rather than a physical claim — they are two different machines, not
+two different arguments.
+
+That is what settles the choice. Under architecture A the motor adds shaft work
+to the compressor, not thrust, so it must supply the propulsive share divided by
+the propulsive efficiency. At η_th = 14% the §3.7 bounds demand 9.3 kW of shaft
+power on a 20–25 kg airframe, which is not credible; the Appendix A bounds
+demand 4.7 kW, which is already aggressive. The published result uses the
+Appendix A set, and `architecture.py` asserts that it still does.
+
+**Known gap.** The constraint that actually caps electrical assist into a
+compressor spool is not power but surge margin, and nothing here models it.
+Treat the 4.7 kW figure as an upper bound on what the energy accounting
+permits, not as a demonstration that the machine is installable.
+
 ## Model
 
 The aircraft is a parallel hybrid-electric micro-turbojet UAV of roughly
@@ -289,6 +333,6 @@ See **Reproducing this** above for the verified clean-environment recipe.
 |---|---|
 | `power_split.py` | reference implementation — model, optimiser, sweeps, figures |
 | `verify.py` | reproducibility and physical-consistency gate; exits non-zero on failure |
-| `architecture.py` | shaft-assist vs separate-propulsor break-even, with its own checks |
+| `architecture.py` | shaft-assist vs separate-propulsor break-even, plus the motor implied by the α bounds, with its own checks |
 | `power_split.m` | MATLAB version, structured to match the thesis appendix |
 | `results/` | figures, written when you run the script |
