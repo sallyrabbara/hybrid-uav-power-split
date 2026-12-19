@@ -1,5 +1,6 @@
 """
-Reproducibility and physical-consistency checks for the power-split model.
+Reproducibility and physical-consistency checks for the power-split model
+of a parallel hybrid-electric micro-turbojet UAV (see README).
 
 Run this before trusting anything in the README:
 
