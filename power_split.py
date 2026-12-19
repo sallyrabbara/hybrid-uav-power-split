@@ -30,6 +30,14 @@ os.makedirs(RESULTS, exist_ok=True)
 
 PHASES = ("Takeoff", "Climb", "Cruise", "Loiter")
 
+# Stamped on every figure so a plot that gets detached from this repository --
+# screenshotted into a slide, forwarded as an SVG -- still says what aircraft
+# it describes and at what scale. MTOW is the thesis figure (S4.8.3).
+FIGURE_CAPTION = (
+    "Parallel hybrid-electric micro-turbojet UAV, approx. 20-25 kg MTOW  |  "
+    "four-phase ISR mission: 96 min at 55 m/s, 120 N peak thrust"
+)
+
 
 # --------------------------------------------------------------------------
 # Mission and powertrain definition (thesis values)
@@ -162,6 +170,7 @@ def figure_energy_sweep(m: Mission, p: Powertrain):
     ax1.set_xlabel("battery energy available [Wh]")
     ax1.set_ylabel(r"optimal electric share $\alpha$")
     ax1.set_title("Where a scarce battery gets spent", loc="left", fontsize=11)
+    fig.text(0.006, 0.012, FIGURE_CAPTION, fontsize=7.5, color="#666")
     ax1.legend(frameon=False, fontsize=9)
     ax1.grid(alpha=0.25)
 
@@ -174,7 +183,7 @@ def figure_energy_sweep(m: Mission, p: Powertrain):
     ax2.set_title("Diminishing returns past the bounds", loc="left", fontsize=11)
     ax2.grid(alpha=0.25)
 
-    fig.tight_layout()
+    fig.tight_layout(rect=(0.0, 0.035, 1.0, 1.0))
     path = os.path.join(RESULTS, "energy_sweep.svg")
     fig.savefig(path)
     plt.close(fig)
@@ -216,9 +225,10 @@ def figure_mass_closure(m: Mission, p: Powertrain):
     ax.set_ylabel("propulsion consumable mass [kg]")
     ax.set_title("Hybridisation only pays once the pack is light enough",
                  loc="left", fontsize=11)
+    fig.text(0.006, 0.012, FIGURE_CAPTION, fontsize=7.5, color="#666")
     ax.legend(frameon=False, fontsize=9)
     ax.grid(alpha=0.25)
-    fig.tight_layout()
+    fig.tight_layout(rect=(0.0, 0.035, 1.0, 1.0))
     path = os.path.join(RESULTS, "mass_closure.svg")
     fig.savefig(path)
     plt.close(fig)
