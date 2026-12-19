@@ -58,6 +58,56 @@ crosses over near 424 Wh/kg, which is roughly where solid-state chemistries are
 projected to land. The thesis conclusion therefore holds, but as a statement
 about a *future* battery rather than a present one.
 
+### That 424 Wh/kg is optimistic, and by a factor that depends on the layout
+
+The formula above charges the battery only for the **thrust work** it
+delivers. That silently assumes electrical energy becomes thrust with no
+propulsive loss at all, which no hardware does. How wrong it is depends on
+what the motor is actually turning, and the thesis does not say. Two layouts
+both go by the name "parallel hybrid":
+
+| | break-even at loiter |
+|---|---|
+| Idealised, no propulsive loss (the figure above) | 424 Wh/kg |
+| **A — motor on the turbojet spool** | **1650–2970 Wh/kg** |
+| **B — motor drives its own propeller**, η≈75% | **566 Wh/kg** |
+
+Architecture A has a property worth pausing on: **TSFC and flight speed
+cancel out entirely**, leaving one number instead of one per phase.
+
+```
+rho_min = eta_thermal · LHV / (eta_motor · usable_fraction · 3600)
+```
+
+When the motor assists the same shaft, electricity and fuel are competing to
+do the identical job, and the exchange rate between them is just how much
+shaft work the engine extracts per kilogram of fuel. The jet is common to
+both paths, so its propulsive efficiency divides out. Concretely: Jet-A1
+holds 11 889 Wh/kg, a 14% thermal engine turns that into 1 664 Wh/kg of shaft
+work, and after motor losses and the 20% reserve the pack must supply
+2 312 Wh/kg. That is beyond any cell chemistry currently foreseen.
+
+A consequence that reads backwards until you see why: **a better turbojet
+raises the break-even.** A more thermally efficient engine extracts more
+shaft work per kilogram of fuel, which makes fuel a harder competitor.
+
+Architecture B is a different proposition. There the electricity is not
+merely substituting for fuel, it is driving a propulsor that is genuinely
+efficient at 55 m/s where the jet is not, and the break-even lands at
+566 Wh/kg — within reach of the solid-state cells the literature projects.
+
+So the result is not really about battery chemistry at all. **It is about
+which propulsor the electricity drives.** The thesis conclusion survives
+under B and fails under A, and naming the architecture is therefore the
+single most load-bearing sentence the work could add.
+
+Only one new number enters any of this: the turbojet's thermal efficiency,
+swept over 10–18%. Everything else comes from the TSFC table and the 55 m/s
+cruise speed the model already uses. `architecture.py` derives both layouts,
+cross-checks the shaft-work accounting against the efficiency split, and
+confirms that architecture B reduces exactly to the published formula when
+propulsive efficiency is set to 1.
+
 ## A second finding: the optimiser was returning its own bounds
 
 The thesis objective is
@@ -121,6 +171,7 @@ cd hybrid-uav-power-split
 python3 -m venv venv && ./venv/bin/pip install -r requirements.txt
 ./venv/bin/python power_split.py   # prints the tables, writes results/*.svg
 ./venv/bin/python verify.py        # checks every number above, exit 0 on pass
+./venv/bin/python architecture.py  # the two architectures and their break-evens
 ```
 
 Resolved environment for the run below: Python 3.13.18, numpy 2.5.5,
@@ -210,5 +261,6 @@ See **Reproducing this** above for the verified clean-environment recipe.
 |---|---|
 | `power_split.py` | reference implementation — model, optimiser, sweeps, figures |
 | `verify.py` | reproducibility and physical-consistency gate; exits non-zero on failure |
+| `architecture.py` | shaft-assist vs separate-propulsor break-even, with its own checks |
 | `power_split.m` | MATLAB version, structured to match the thesis appendix |
 | `results/` | figures, written when you run the script |
