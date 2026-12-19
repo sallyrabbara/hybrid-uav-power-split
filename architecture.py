@@ -36,6 +36,7 @@ import numpy as np
 
 from power_split import (
     Mission, PHASES, Powertrain, breakeven_specific_energy,
+    fuel_mass, battery_energy_wh, solve_fuel_only,
 )
 
 # Lower heating value of Jet-A1, the value used in the thesis.
@@ -128,6 +129,44 @@ def shaft_to_thrust_ratio(mission: Mission,
 
 # --------------------------------------------------------------------------
 
+# The thesis text (S3.7) and the Appendix A code state different upper bounds
+# on the electric share. Both are listed here because the comparison, not
+# either one alone, is what shows what a bound on alpha actually encodes.
+ALPHA_UB_APPENDIX_A = np.array([0.10, 0.15, 0.40, 0.50])
+ALPHA_UB_THESIS_TEXT = np.array([0.30, 0.30, 0.80, 0.80])
+
+
+def electric_propulsive_power(mission: Mission,
+                              alpha_ub: np.ndarray) -> np.ndarray:
+    """Electric share of propulsive power, phase by phase, at the bound.
+
+    The thesis defines a motor-power constraint (S3.6.2, alpha_i * P_req,i <=
+    P_motor,max) but never assigns P_motor,max a value, and the Appendix A
+    script never passes such a constraint to fmincon -- only the bounds and
+    the battery cap. So the bounds are standing in for the motor rating.
+    This recovers the rating they imply.
+    """
+    return alpha_ub * mission.thrust_n * mission.speed_ms
+
+
+def implied_motor_rating(mission: Mission, alpha_ub: np.ndarray) -> float:
+    """The motor must cover the worst phase, so the rating is the maximum."""
+    return float(np.max(electric_propulsive_power(mission, alpha_ub)))
+
+
+def implied_shaft_power(mission: Mission, alpha_ub: np.ndarray,
+                        thermal_efficiency: float) -> np.ndarray:
+    """What a spool-mounted motor must actually turn to deliver that share.
+
+    Under architecture A the motor adds shaft work to the compressor, not
+    thrust, so it must supply the propulsive share divided by the propulsive
+    efficiency. This is the number that decides whether a bound is physically
+    reachable on a 20-25 kg airframe.
+    """
+    eta_p = implied_propulsive_efficiency(mission, thermal_efficiency)
+    return electric_propulsive_power(mission, alpha_ub) / eta_p
+
+
 def main() -> int:
     mission, powertrain = Mission(), Powertrain()
     failures: list[str] = []
@@ -162,7 +201,25 @@ def main() -> int:
         label = f"B, eta_p={100 * eta_prop:.0f}%"
         print(f"    {label:>16}" + "".join(f"{v:10.0f}" for v in rho))
 
-    print("\n[4] Checks")
+    print("\n[4] What the alpha bounds imply about the motor")
+    print("    A bound on alpha is a motor rating in disguise. Recovering it:")
+    print(f"    {'bound set':<18}{'phase':>9}{'P_elec':>10}{'P_shaft':>10}")
+    for label, ub in (("Appendix A code", ALPHA_UB_APPENDIX_A),
+                      ("thesis text S3.7", ALPHA_UB_THESIS_TEXT)):
+        p_e = electric_propulsive_power(mission, ub)
+        p_s = implied_shaft_power(mission, ub, 0.14)
+        for i, name in enumerate(PHASES):
+            lead = label if i == 0 else ""
+            print(f"    {lead:<18}{name:>9}{p_e[i]:9.0f} W{p_s[i]:9.0f} W")
+        print(f"    {'':<18}{'-> motor':>9}{implied_motor_rating(mission, ub):9.0f} W"
+              f"{p_s.max():9.0f} W  on the spool")
+    print("    Shaft column is at eta_th = 14%. Both sets vary across phases")
+    print("    by the same ratio, so each is one fixed motor, not a physical")
+    print("    argument: Appendix A is a ~1.1 kW machine, S3.7 a ~2.2 kW one.")
+    print("    NOT modelled: compressor surge margin, which is the constraint")
+    print("    that actually caps electrical assist into a spool.")
+
+    print("\n[5] Checks")
 
     # The shaft-assist break-even must not depend on phase.
     rho_a = breakeven_shaft_assist(powertrain, 0.14)
@@ -203,6 +260,50 @@ def main() -> int:
           f"never exceeds 1 (max {100 * worst:.1f}%)")
     if not ok:
         failures.append("implied propulsive efficiency exceeds unity")
+
+    # Each bound set must be consistent with ONE motor: the phase-to-phase
+    # spread of required electric power must be the same for both, or they
+    # encode different physics rather than different motor sizes.
+    spreads = [electric_propulsive_power(mission, ub).max()
+               / electric_propulsive_power(mission, ub).min()
+               for ub in (ALPHA_UB_APPENDIX_A, ALPHA_UB_THESIS_TEXT)]
+    ok = abs(spreads[0] - spreads[1]) < 1e-9
+    print(f"    [{'ok  ' if ok else 'FAIL'}] both bound sets describe one "
+          f"fixed motor each (spread {spreads[0]:.2f} either way)")
+    if not ok:
+        failures.append("bound sets do not scale as a single motor rating")
+
+    # The published result must come from the Appendix A bounds, not S3.7.
+    ok = np.allclose(mission.alpha_max, ALPHA_UB_APPENDIX_A, rtol=1e-12)
+    print(f"    [{'ok  ' if ok else 'FAIL'}] the model uses the Appendix A "
+          f"bounds, which is what the README reports")
+    if not ok:
+        failures.append("mission bounds no longer match Appendix A")
+
+    # The README reports what the S3.7 bounds would have produced. Solve it
+    # here so CI reproduces those numbers instead of taking them on trust.
+    alt = Mission()
+    alt.alpha_max = ALPHA_UB_THESIS_TEXT.copy()
+    a_alt, _ = solve_fuel_only(alt, powertrain, 2000.0)
+    saving = 100.0 * (1.0 - fuel_mass(a_alt, alt) / fuel_mass(np.zeros(4), alt))
+    e_alt = battery_energy_wh(a_alt, alt, powertrain)
+    ok = abs(saving - 55.1) < 0.1
+    print(f"    [{'ok  ' if ok else 'FAIL'}] S3.7 bounds give the "
+          f"{saving:.1f}% saving the README quotes")
+    if not ok:
+        failures.append("S3.7 saving does not match the README")
+
+    ok = abs(e_alt - 2000.0) < 1.0
+    print(f"    [{'ok  ' if ok else 'FAIL'}] and drive the battery cap to "
+          f"its limit ({e_alt:.0f} Wh of 2000)")
+    if not ok:
+        failures.append("S3.7 case does not bind the battery cap")
+
+    ok = abs(a_alt[2] - 0.349) < 0.002 and a_alt[2] < alt.alpha_max[2] - 1e-6
+    print(f"    [{'ok  ' if ok else 'FAIL'}] with cruise interior at "
+          f"{a_alt[2]:.3f}, so the solver has a real trade there")
+    if not ok:
+        failures.append("S3.7 cruise share is not the interior value quoted")
 
     print("\n" + "=" * 72)
     if failures:
