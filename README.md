@@ -34,13 +34,12 @@ explicitly in its model scope ("Propulsion Mass Isolation") and lists the
 weight closure first among its own limitations. This repository is that
 limitation, closed.
 
-> **Read this number with its condition attached.** The +3.78 kg holds at the
-> thesis's own TSFC table. That table assumes the turbojet gets only 1.38x
-> thirstier between takeoff and loiter, and `validation.py` shows a real
-> engine of this exact thrust is far worse than that at part load. Above a
-> loiter TSFC of about 0.43 kg/(N·h) the sign flips and the hybrid becomes
-> *lighter*. The correction to the thesis stands at the thesis's own
-> assumptions; it is not robust to better ones. See
+> **Read this number with its margin attached.** The +3.78 kg holds at the
+> thesis's own TSFC table, which is low in absolute terms. Substituting
+> measured part-load values from two real micro-turbojets narrows it to
+> between +3.0 and +1.7 kg. The sign does not flip — that needs a loiter
+> TSFC of 0.43 kg/(N·h), above anything measured here — so the conclusion
+> holds, with less room than the headline suggests. See
 > [Validation](#validation-against-hardware-and-the-literature).
 
 ## Break-even: how good does the battery have to be?
@@ -318,35 +317,41 @@ exactly 120 N, the model's takeoff thrust. Its published fuel figure, 11.84 fl
 oz/min of Jet A-1, works out to **0.141 kg/(N·h)**. The model assumes 0.130 at
 the same thrust — 8% optimistic, which is a fair assumption to have made.
 
-**The part-load number does not.** This is the one that matters, because the
-optimiser spends its battery on loiter:
+**The part-load assumption holds up too, which I did not expect.** This is
+the number that matters, because the optimiser spends its battery on loiter.
+Measured regime tables for two AMT micro-turbojets give, at **25% of maximum
+thrust** — which is where this model's loiter sits, 30 N of 120:
 
-| | TSFC rise |
-|---|---|
-| Model, takeoff → loiter (120 N → 30 N) | **1.38x** |
-| JetCat P120, full power → idle (120 N → 4.4 N) | **8.0x** |
-| Independent engine measured over 4–78 N | 4.6x |
+| engine | TSFC at 25% thrust | rise vs full power |
+|---|---|---|
+| AMT Pegasus HP (157 N) | 0.322 kg/(N·h) | 1.81x |
+| AMT Olympus HP (233 N) | 0.233 kg/(N·h) | **1.38x** |
+| this model | 0.180 kg/(N·h) | **1.38x** |
 
-The model's "efficiency cliff" is a gentle slope. The real one is a cliff —
-which is awkward, because the cliff is the entire justification for
-hybridising in the first place. No public source gives a measured TSFC at
-30 N for a 120 N engine, so the true loiter value is unknown; but 0.18 sits
-at the very bottom of any plausible range.
+The model's 1.38x is the Olympus figure exactly, and sits at the bottom of
+the measured band rather than outside it. The *shape* of the assumption is
+sound; it is the absolute level that is low.
 
-**What that does to the headline result:**
+> An earlier version of this section got that wrong, and the mistake is worth
+> recording. It compared full power against **idle**, which on these engines
+> is 4–5% of maximum thrust, found an 8x penalty, and concluded the headline
+> result probably flipped. But these TSFC curves are steep only below roughly
+> 15% thrust, and loiter is well above that. Extrapolating the idle point
+> back overstated the penalty roughly fourfold. `validation.py` now carries
+> the measured curves across the whole range.
 
-| loiter TSFC | break-even | fuel saving | net mass |
+**What the measured values actually do:**
+
+| case | loiter TSFC | break-even | net mass |
 |---|---|---|---|
-| **0.18** (published) | 424 Wh/kg | 42.4% | **+3.78 kg** |
-| 0.25 | 306 Wh/kg | 43.7% | +2.73 kg |
-| 0.35 | 218 Wh/kg | 44.9% | +1.23 kg |
-| 0.50 | 153 Wh/kg | 46.1% | **−1.02 kg** |
-| 0.90 | 85 Wh/kg | 47.6% | −7.02 kg |
+| model as published | 0.180 | 424 Wh/kg | **+3.78 kg** |
+| scaled from AMT Olympus | 0.233 | 328 Wh/kg | +2.99 kg |
+| scaled from AMT Pegasus | 0.322 | 237 Wh/kg | +1.66 kg |
+| *sign would flip at* | *0.432* | *177 Wh/kg* | *0.00 kg* |
 
-The crossover is at **0.43 kg/(N·h)**, 3.3x the takeoff value. The engine data
-cannot rule that out. So the +3.78 kg is conditional on the TSFC table rather
-than independent of it, and this repository's own headline deserves the same
-scepticism it applied to the thesis.
+The measured band sits below the crossover, so the hybrid stays heavier on
+real engine data. What changes is the margin: the conclusion is thinner than
+the published figure suggests, not wrong.
 
 **One correction pushes back the other way.** The model's 0.80 usable fraction
 is a depth-of-discharge reserve, not a cell-to-pack mass ratio — real packs
