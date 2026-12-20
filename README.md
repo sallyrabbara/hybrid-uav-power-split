@@ -34,6 +34,15 @@ explicitly in its model scope ("Propulsion Mass Isolation") and lists the
 weight closure first among its own limitations. This repository is that
 limitation, closed.
 
+> **Read this number with its condition attached.** The +3.78 kg holds at the
+> thesis's own TSFC table. That table assumes the turbojet gets only 1.38x
+> thirstier between takeoff and loiter, and `validation.py` shows a real
+> engine of this exact thrust is far worse than that at part load. Above a
+> loiter TSFC of about 0.43 kg/(N·h) the sign flips and the hybrid becomes
+> *lighter*. The correction to the thesis stands at the thesis's own
+> assumptions; it is not robust to better ones. See
+> [Validation](#validation-against-hardware-and-the-literature).
+
 ## Break-even: how good does the battery have to be?
 
 **It depends on what the motor drives, not on the cell.** That is the answer,
@@ -298,6 +307,76 @@ the result and neither of these derivations does.
 Figures are generated rather than committed, so they cannot drift from the
 code that produced them. Run `power_split.py` to write them into `results/`.
 
+## Validation against hardware and the literature
+
+Everything above is internally consistent. None of it was, until now, checked
+against anything outside this repository. `validation.py` closes that, and
+reports two things — one reassuring, one not.
+
+**The design point holds up.** The JetCat P120 is a real micro-turbojet of
+exactly 120 N, the model's takeoff thrust. Its published fuel figure, 11.84 fl
+oz/min of Jet A-1, works out to **0.141 kg/(N·h)**. The model assumes 0.130 at
+the same thrust — 8% optimistic, which is a fair assumption to have made.
+
+**The part-load number does not.** This is the one that matters, because the
+optimiser spends its battery on loiter:
+
+| | TSFC rise |
+|---|---|
+| Model, takeoff → loiter (120 N → 30 N) | **1.38x** |
+| JetCat P120, full power → idle (120 N → 4.4 N) | **8.0x** |
+| Independent engine measured over 4–78 N | 4.6x |
+
+The model's "efficiency cliff" is a gentle slope. The real one is a cliff —
+which is awkward, because the cliff is the entire justification for
+hybridising in the first place. No public source gives a measured TSFC at
+30 N for a 120 N engine, so the true loiter value is unknown; but 0.18 sits
+at the very bottom of any plausible range.
+
+**What that does to the headline result:**
+
+| loiter TSFC | break-even | fuel saving | net mass |
+|---|---|---|---|
+| **0.18** (published) | 424 Wh/kg | 42.4% | **+3.78 kg** |
+| 0.25 | 306 Wh/kg | 43.7% | +2.73 kg |
+| 0.35 | 218 Wh/kg | 44.9% | +1.23 kg |
+| 0.50 | 153 Wh/kg | 46.1% | **−1.02 kg** |
+| 0.90 | 85 Wh/kg | 47.6% | −7.02 kg |
+
+The crossover is at **0.43 kg/(N·h)**, 3.3x the takeoff value. The engine data
+cannot rule that out. So the +3.78 kg is conditional on the TSFC table rather
+than independent of it, and this repository's own headline deserves the same
+scepticism it applied to the thesis.
+
+**One correction pushes back the other way.** The model's 0.80 usable fraction
+is a depth-of-discharge reserve, not a cell-to-pack mass ratio — real packs
+also carry structure, BMS and cooling. NASA assumes pack specific energy is
+about 60% of cell. On that basis the pack is 10.72 kg rather than 8.04, the
+net becomes **+6.46 kg**, and the crossover moves out to 0.61 kg/(N·h). The two
+unmodelled effects oppose each other and together they bracket the published
+figure.
+
+**The break-even numbers against the literature.** Published hybrid-electric
+aircraft studies put the required battery specific energy at roughly
+500–1000 Wh/kg:
+
+| | | |
+|---|---|---|
+| Idealised, no propulsive loss | 424 Wh/kg | below the band — optimistic |
+| **Architecture B, own propeller** | **566 Wh/kg** | **inside the band** |
+| Architecture A, on the spool | 2312 Wh/kg | above even 737-class requirements |
+
+Architecture B landing inside the published band is the useful result: the
+correction in `architecture.py` moves this model from disagreeing with the
+literature to agreeing with it. The comparison is indicative only — those
+studies are regional and commuter aircraft, not a 25 kg turbojet UAV, and
+architecture A sitting above all of them is exactly what a turbojet's poor
+propulsive efficiency at 55 m/s should produce.
+
+Sources, each tagged by how much weight it carries, are printed by
+`validation.py` and include NASA NTRS 20180005327 and 20180004252, IMOTHEP
+(AIAA Aviation 2023), and Aeronautical Journal 126 (2022).
+
 ## Limitations
 
 1. **Phase-averaged TSFC, not an engine map.** The part-load behaviour that
@@ -335,4 +414,5 @@ See **Reproducing this** above for the verified clean-environment recipe.
 | `verify.py` | reproducibility and physical-consistency gate; exits non-zero on failure |
 | `architecture.py` | shaft-assist vs separate-propulsor break-even, plus the motor implied by the α bounds, with its own checks |
 | `power_split.m` | MATLAB version, structured to match the thesis appendix |
+| `validation.py` | the model against a real engine and against published studies; its own checks |
 | `results/` | figures, written when you run the script |
