@@ -1,5 +1,8 @@
 # Hybrid-electric turbojet UAV: power-split optimisation
 
+[![checks](https://github.com/sallyrabbara/hybrid-uav-power-split/actions/workflows/checks.yml/badge.svg)](https://github.com/sallyrabbara/hybrid-uav-power-split/actions/workflows/checks.yml)
+[![licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+
 Mission-level power-split model for a parallel hybrid-electric micro-turbojet
 UAV, extending my B.Sc. thesis (*Analytical Optimization of Power Split in a
 Hybrid-Electric Turbojet UAV*, Warsaw University of Technology, 2026) with the
