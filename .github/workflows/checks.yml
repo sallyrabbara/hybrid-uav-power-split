@@ -29,6 +29,8 @@ jobs:
         run: python architecture.py
       - name: Check the model against hardware and the literature
         run: python validation.py
+      - name: Check the assist against compressor surge margin
+        run: python surge.py
       - name: Run the study and write the figures
         run: python power_split.py
       - name: Check that each figure is a readable SVG
