@@ -215,10 +215,12 @@ power on a 20–25 kg airframe, which is not credible; the Appendix A bounds
 demand 4.7 kW, which is already aggressive. The published result uses the
 Appendix A set, and `architecture.py` asserts that it still does.
 
-**Known gap.** The constraint that actually caps electrical assist into a
-compressor spool is not power but surge margin, and nothing here models it.
-Treat the 4.7 kW figure as an upper bound on what the energy accounting
-permits, not as a demonstration that the machine is installable.
+**That gap is now closed, and it changes the verdict.** The constraint that
+caps electrical assist into a compressor is surge margin, not power.
+`surge.py` models it to first order and finds the compressor runs out of
+margin long before the motor runs out of power — at cruise and loiter it can
+absorb about 2.1 and 1.5 kW against the 4.7 and 4.5 kW the bounds demand. See
+[Surge margin](#surge-margin-what-the-bounds-were-really-hiding).
 
 ## Model
 
@@ -385,6 +387,52 @@ Sources, each tagged by how much weight it carries, are printed by
 `validation.py` and include NASA NTRS 20180005327 and 20180004252, IMOTHEP
 (AIAA Aviation 2023), and Aeronautical Journal 126 (2022).
 
+## Surge margin: what the bounds were really hiding
+
+The α bounds have now failed three separate tests of what they are. They are
+not a physical argument. They are an unstated motor rating. And at the phases
+where they bind, they ask for roughly **three times what the compressor can
+accept**.
+
+Air mass flow is derived rather than assumed — fuel flow from the model's own
+TSFC table, divided by fuel-air ratio. The takeoff figure that falls out,
+4.33 g/s, sits 8% below the JetCat P120's published 4.69 g/s: the same gap
+`validation.py` found in the TSFC itself.
+
+| phase | PR | compressor can absorb | bounds demand | headroom |
+|---|---|---|---|---|
+| Takeoff | 3.00 | 5,193 W | 2,597 W | +2,596 W |
+| Climb | 2.64 | 3,464 W | 2,696 W | +768 W |
+| **Cruise** | 2.08 | **2,100 W** | **4,660 W** | **−2,561 W** |
+| **Loiter** | 1.76 | **1,543 W** | **4,494 W** | **−2,951 W** |
+
+The two phases the optimiser spends its battery on are the two with no
+headroom. Takeoff and climb have margin to spare and are barely electrified;
+cruise and loiter are electrified hardest and are short by a factor of three.
+
+**The conclusion does not rest on the assumptions.** Sweeping fuel-air ratio,
+design pressure ratio, the part-power pressure-ratio law, compressor
+efficiency and the surge margin itself gives 324 combinations — cruise and
+loiter are surge-limited in **all 324**. At the most generous corner anywhere
+in that box the compressor still absorbs only 97% of what cruise asks and 74%
+of what loiter asks.
+
+**So architecture A is not just expensive, it is unreachable.** Putting the
+motor on the turbojet spool was already the worse option at 1650–2970 Wh/kg
+of required cell energy. On this engine it also cannot be done at the phases
+that matter. Architecture B — a separately driven propulsor — touches the
+compressor not at all, and is the only one of the two this repository can
+still defend.
+
+**Where to distrust this.** It is first order. The headroom is treated as the
+compressor work available between the operating pressure ratio and the surge
+line at roughly constant corrected flow. This engine has no published
+compressor map, so part-power pressure ratio is a power law in thrust rather
+than a working line read off a map. It is a steady-state statement and says
+nothing about acceleration, where surge usually bites hardest. A compressor
+map for a 120 N engine would settle all three; until then the result says
+"the margin binds, and not narrowly", not "design to 1,543 W".
+
 ## Limitations
 
 1. **Phase-averaged TSFC, not an engine map.** The part-load behaviour that
@@ -423,4 +471,5 @@ See **Reproducing this** above for the verified clean-environment recipe.
 | `architecture.py` | shaft-assist vs separate-propulsor break-even, plus the motor implied by the α bounds, with its own checks |
 | `power_split.m` | MATLAB version, structured to match the thesis appendix |
 | `validation.py` | the model against a real engine and against published studies; its own checks |
+| `surge.py` | whether the compressor can absorb the assist at all; its own checks |
 | `results/` | figures, written when you run the script |
